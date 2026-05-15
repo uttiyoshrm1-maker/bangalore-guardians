@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="theme-color" content="#0d1b2a"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="BG Guardians"/>
+<meta name="description" content="Community emergency response network for Bangalore"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
+<link rel="icon" type="image/png" href="icon-192.png"/>
+<title>Bangalore Guardians</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+:root{
+  --red:#e53935;--orange:#f4511e;--green:#43a047;
+  --bg:#0d1b2a;--card:#162032;--card2:#1e2d42;
+  --text:#e8f0fe;--muted:#8fa3b1;--accent:#4fc3f7;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+
+.screen{position:fixed;inset:0;display:none;flex-direction:column;overflow:hidden}
+.screen.active{display:flex}
+
+/* Splash */
+#screen-splash{background:var(--bg);align-items:center;justify-content:center;gap:20px}
+.splash-ring{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#4fc3f7,#1565c0);display:flex;align-items:center;justify-content:center;font-size:50px;animation:pulse 2s infinite;box-shadow:0 0 50px rgba(79,195,247,.5)}
+@keyframes pulse{0%,100%{box-shadow:0 0 30px rgba(79,195,247,.4)}50%{box-shadow:0 0 70px rgba(79,195,247,.8)}}
+.splash-title{font-size:28px;font-weight:800;text-align:center}
+.splash-sub{font-size:13px;color:var(--accent);letter-spacing:1.5px;font-weight:600}
+.splash-bar{width:200px;height:3px;background:#1e2d42;border-radius:2px;overflow:hidden}
+.splash-fill{height:100%;background:linear-gradient(90deg,#1976d2,#4fc3f7);animation:load 2.2s ease forwards}
+@keyframes load{from{width:0}to{width:100%}}
+
+/* Onboard */
+#screen-onboard{background:linear-gradient(160deg,#0d1b2a 60%,#1a2e47);align-items:center;justify-content:center;padding:24px;gap:16px;overflow-y:auto}
+.ob-ring{width:80px;height:80px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#4fc3f7,#1565c0);display:flex;align-items:center;justify-content:center;font-size:38px;box-shadow:0 0 35px rgba(79,195,247,.4);animation:pulse 2.5s infinite;flex-shrink:0}
+.ob-title{font-size:24px;font-weight:800;text-align:center}
+.ob-sub{font-size:13px;color:var(--muted);text-align:center;line-height:1.55;max-width:300px}
+.inp-group{width:100%;max-width:350px;display:flex;flex-direction:column;gap:10px}
+.inp-group input{width:100%;padding:14px 16px;border-radius:13px;border:1.5px solid #2a3f55;background:var(--card2);color:var(--text);font-size:15px;outline:none;transition:border-color .2s;-webkit-appearance:none}
+.inp-group input:focus{border-color:var(--accent)}
+.inp-group input::placeholder{color:var(--muted)}
+.btn-join{width:100%;max-width:350px;padding:16px;border-radius:14px;background:linear-gradient(135deg,#1976d2,#4fc3f7);border:none;color:#fff;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(79,195,247,.3);-webkit-appearance:none}
+.btn-join:active{opacity:.85}
+.feat-list{display:flex;flex-direction:column;gap:7px;width:100%;max-width:350px}
+.feat{display:flex;align-items:center;gap:10px;padding:9px 13px;background:var(--card);border-radius:11px}
+.feat-ic{font-size:18px;width:26px;text-align:center}
+.feat-tx{font-size:12px;color:var(--muted);line-height:1.4}
+.feat-tx b{color:var(--text)}
+
+/* Topbar */
+.topbar{padding:12px 14px 9px;display:flex;align-items:center;justify-content:space-between;background:var(--card);border-bottom:1px solid #1e2d42;flex-shrink:0;z-index:10;padding-top:max(12px,env(safe-area-inset-top,12px))}
+.tl{display:flex;align-items:center;gap:9px}
+.tname{font-size:16px;font-weight:700}
+.tsub{font-size:11px;color:var(--muted)}
+.badge{padding:3px 9px;border-radius:18px;font-size:10px;font-weight:700}
+.b-green{background:rgba(67,160,71,.2);color:var(--green);border:1px solid rgba(67,160,71,.4)}
+.b-blue{background:rgba(79,195,247,.15);color:var(--accent);border:1px solid rgba(79,195,247,.3)}
+
+/* Home */
+#screen-home{background:var(--bg)}
+.mapwrap{flex:1;position:relative;overflow:hidden}
+#map,#sos-map{width:100%;height:100%}
+.map-status{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(22,32,50,.92);backdrop-filter:blur(8px);border:1px solid #2a3f55;border-radius:22px;padding:5px 14px;font-size:11px;color:var(--accent);z-index:500;white-space:nowrap;pointer-events:none;display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:blink 1s infinite;flex-shrink:0}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+.bpanel{background:var(--card);border-top:1px solid #1e2d42;padding:14px;display:flex;flex-direction:column;gap:11px;flex-shrink:0;padding-bottom:max(14px,env(safe-area-inset-bottom,14px))}
+.sos-row{display:flex;gap:10px;align-items:stretch}
+.sos-btn{flex:1;padding:17px 8px;border-radius:15px;background:linear-gradient(135deg,var(--red),var(--orange));border:none;color:#fff;font-size:18px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 0 24px rgba(229,57,53,.5);animation:sos-pulse 2.5s infinite;-webkit-appearance:none}
+.sos-btn:active{transform:scale(.95);animation:none}
+@keyframes sos-pulse{0%,100%{box-shadow:0 0 20px rgba(229,57,53,.4)}50%{box-shadow:0 0 45px rgba(229,57,53,.85)}}
+.sos-btn .sl{font-size:10px;font-weight:600;opacity:.85}
+.btn-112{padding:17px 12px;border-radius:15px;background:linear-gradient(135deg,#1565c0,#1976d2);border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px;-webkit-appearance:none}
+.btn-112:active{transform:scale(.96)}
+.qrow{display:flex;gap:7px}
+.qbtn{flex:1;padding:10px 4px;border-radius:11px;border:1.5px solid #2a3f55;background:var(--card2);color:var(--text);font-size:10px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;-webkit-appearance:none}
+.qbtn:active{border-color:var(--accent);background:#1e3048}
+.qbtn .qi{font-size:18px}
+
+/* SOS Modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);z-index:1000;display:none;align-items:flex-end}
+.overlay.open{display:flex}
+.sheet{width:100%;background:var(--card);border-radius:22px 22px 0 0;padding:18px 18px max(30px,calc(18px + env(safe-area-inset-bottom,0px)));animation:slideup .25s ease}
+@keyframes slideup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.handle{width:38px;height:4px;background:#2a3f55;border-radius:2px;margin:0 auto 18px}
+.sh-title{font-size:17px;font-weight:700;margin-bottom:5px}
+.sh-sub{font-size:12px;color:var(--muted);margin-bottom:18px}
+.inc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:18px}
+.inc-card{padding:13px 6px;border-radius:13px;border:2px solid #2a3f55;background:var(--card2);cursor:pointer;text-align:center;display:flex;flex-direction:column;gap:5px;align-items:center}
+.inc-card.sel{border-color:var(--red);background:rgba(229,57,53,.12)}
+.inc-card .ic{font-size:24px}
+.inc-card .it{font-size:10px;font-weight:600;color:var(--muted)}
+.inc-card.sel .it{color:#ff6b6b}
+.btn-confirm{width:100%;padding:15px;border-radius:13px;background:linear-gradient(135deg,var(--red),var(--orange));border:none;color:#fff;font-size:15px;font-weight:700;cursor:pointer;-webkit-appearance:none}
+.btn-confirm:disabled{opacity:.45}
+.btn-cancel{width:100%;padding:12px;border-radius:13px;margin-top:7px;background:transparent;border:1.5px solid #2a3f55;color:var(--muted);font-size:13px;cursor:pointer;-webkit-appearance:none}
+
+/* SOS Active */
+#screen-sos{background:var(--bg)}
+.sos-panel{background:var(--card);border-top:1px solid #2a3f55;padding:13px 14px max(22px,calc(13px + env(safe-area-inset-bottom,0px)));flex-shrink:0}
+.inc-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border-radius:20px;background:rgba(229,57,53,.15);border:1px solid rgba(229,57,53,.4);font-size:12px;font-weight:700;color:#ff6b6b;margin-bottom:11px}
+.sos-stats{display:flex;gap:9px;margin-bottom:12px}
+.ss{flex:1;background:var(--card2);border-radius:11px;padding:11px;text-align:center}
+.ss .sv{font-size:21px;font-weight:800;color:var(--accent)}
+.ss .sl{font-size:10px;color:var(--muted);margin-top:2px}
+.resp-list{display:flex;flex-direction:column;gap:7px;max-height:100px;overflow-y:auto;margin-bottom:12px}
+.resp-item{display:flex;align-items:center;gap:9px;background:var(--card2);border-radius:9px;padding:7px 11px}
+.r-av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.r-info{flex:1}
+.r-nm{font-size:12px;font-weight:600}
+.r-dt{font-size:10px;color:var(--muted)}
+.r-et{font-size:11px;color:var(--green);font-weight:700}
+.btn-cancel-sos{width:100%;padding:12px;border-radius:13px;border:1.5px solid rgba(229,57,53,.4);background:rgba(229,57,53,.08);color:#ff6b6b;font-size:13px;font-weight:600;cursor:pointer;-webkit-appearance:none}
+
+/* Toast */
+.toast{position:fixed;top:0;left:0;right:0;z-index:2000;background:linear-gradient(135deg,#b71c1c,#e53935);padding:max(14px,env(safe-area-inset-top,14px)) 14px 15px;transform:translateY(-110%);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.toast.show{transform:translateY(0)}
+.toast-hd{display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.toast-ic{font-size:19px;animation:shake .5s infinite}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.toast-title{font-size:14px;font-weight:800}
+.toast-sub{font-size:11px;opacity:.85}
+.toast-body{font-size:12px;margin-bottom:11px;opacity:.92;line-height:1.45}
+.toast-btns{display:flex;gap:7px}
+.btn-respond{flex:1;padding:10px;border-radius:11px;border:none;background:#fff;color:var(--red);font-size:13px;font-weight:800;cursor:pointer;-webkit-appearance:none}
+.btn-dismiss{padding:10px 14px;border-radius:11px;border:1.5px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-size:13px;cursor:pointer;-webkit-appearance:none}
+
+/* Police Modal */
+.pmodal{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(6px);z-index:3000;display:none;align-items:center;justify-content:center;padding:22px}
+.pmodal.open{display:flex}
+.pcard{background:var(--card);border-radius:22px;padding:26px 22px 22px;width:100%;max-width:340px;text-align:center;border:1.5px solid rgba(21,101,192,.4);animation:popin .25s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popin{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.pcard h2{font-size:19px;font-weight:800;margin-bottom:7px}
+.pcard p{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:18px}
+.pnum{font-size:34px;font-weight:900;color:var(--accent);letter-spacing:4px;margin-bottom:18px}
+.btn-dial{width:100%;padding:15px;border-radius:13px;border:none;background:linear-gradient(135deg,var(--green),#66bb6a);color:#fff;font-size:17px;font-weight:800;cursor:pointer;margin-bottom:9px;-webkit-appearance:none}
+.btn-notnow{width:100%;padding:11px;border-radius:13px;border:1.5px solid #2a3f55;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;-webkit-appearance:none}
+
+/* Feed */
+#screen-feed{background:var(--bg);overflow-y:auto}
+.feed-wrap{padding:11px;display:flex;flex-direction:column;gap:9px;padding-bottom:max(11px,env(safe-area-inset-bottom,11px))}
+.feed-empty{padding:40px 20px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
+.fcard{background:var(--card);border-radius:15px;padding:13px 15px;border:1px solid #1e2d42}
+.fc-hd{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.fc-av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex-shrink:0}
+.fc-info{flex:1}
+.fc-nm{font-size:13px;font-weight:700}
+.fc-time{font-size:10px;color:var(--muted)}
+.fc-tag{padding:3px 9px;border-radius:18px;font-size:10px;font-weight:700}
+.fc-tag.car_crash{background:rgba(229,57,53,.15);color:#ff6b6b;border:1px solid rgba(229,57,53,.3)}
+.fc-tag.road_rage{background:rgba(244,81,30,.15);color:#ff8a65;border:1px solid rgba(244,81,30,.3)}
+.fc-tag.harassment{background:rgba(156,39,176,.15);color:#ce93d8;border:1px solid rgba(156,39,176,.3)}
+.fc-tag.medical{background:rgba(21,101,192,.15);color:#90caf9;border:1px solid rgba(21,101,192,.3)}
+.fc-tag.theft{background:rgba(255,160,0,.15);color:#ffd54f;border:1px solid rgba(255,160,0,.3)}
+.fc-tag.other{background:rgba(96,125,139,.15);color:#b0bec5;border:1px solid rgba(96,125,139,.3)}
+.fc-desc{font-size:12px;color:var(--muted);margin-bottom:9px;line-height:1.45}
+.fc-ft{display:flex;align-items:center;justify-content:space-between}
+.fc-dist{font-size:11px;color:var(--accent)}
+.btn-fc-resp{padding:6px 13px;border-radius:9px;border:none;background:linear-gradient(135deg,var(--green),#66bb6a);color:#fff;font-size:11px;font-weight:700;cursor:pointer;-webkit-appearance:none}
+.fc-done{font-size:11px;color:var(--green);font-weight:600}
+
+/* Profile */
+#screen-profile{background:var(--bg);overflow-y:auto}
+.pr-head{background:linear-gradient(160deg,var(--card),#1a2e47);padding:28px 18px 22px;text-align:center;border-bottom:1px solid #1e2d42;padding-top:max(28px,calc(18px + env(safe-area-inset-top,0px)))}
+.pr-av{width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,#1976d2,#4fc3f7);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;margin:0 auto 11px;box-shadow:0 0 22px rgba(79,195,247,.4)}
+.pr-nm{font-size:19px;font-weight:800;margin-bottom:3px}
+.pr-ph{font-size:13px;color:var(--muted)}
+.pr-badges{display:flex;gap:7px;justify-content:center;margin-top:11px;flex-wrap:wrap}
+.pb{padding:4px 11px;border-radius:18px;font-size:10px;font-weight:700}
+.pb-blue{background:rgba(79,195,247,.15);color:var(--accent);border:1px solid rgba(79,195,247,.3)}
+.pb-green{background:rgba(67,160,71,.15);color:var(--green);border:1px solid rgba(67,160,71,.3)}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:14px}
+.stat-box{background:var(--card);border-radius:13px;padding:13px 7px;text-align:center;border:1px solid #1e2d42}
+.stat-box .sv{font-size:22px;font-weight:800;color:var(--accent)}
+.stat-box .sl{font-size:10px;color:var(--muted);margin-top:2px}
+.sec-title{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;padding:0 14px 7px}
+.s-item{display:flex;align-items:center;gap:11px;padding:13px 14px;border-bottom:1px solid #1a2a3a;cursor:pointer}
+.s-item:active{background:var(--card)}
+.s-ic{font-size:19px;width:26px;text-align:center}
+.s-lb{flex:1;font-size:13px}
+.s-val{font-size:12px;color:var(--muted)}
+.tog{width:40px;height:22px;border-radius:11px;background:#2a3f55;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+.tog.on{background:var(--green)}
+.tog::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.tog.on::after{transform:translateX(18px)}
+
+/* Tabbar */
+.tabbar{display:flex;background:var(--card);border-top:1px solid #1e2d42;flex-shrink:0;z-index:100;padding-bottom:max(0px,env(safe-area-inset-bottom,0px))}
+.tab{flex:1;padding:9px 4px 11px;border:none;background:transparent;color:var(--muted);font-size:9px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;-webkit-appearance:none}
+.tab .ti{font-size:19px}
+.tab.act{color:var(--accent)}
+
+/* Countdown */
+.cdov{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:4000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px}
+.cdov.open{display:flex}
+.cd-num{font-size:96px;font-weight:900;color:var(--red);animation:cdp .9s ease infinite}
+@keyframes cdp{0%{transform:scale(1)}50%{transform:scale(1.1)}100%{transform:scale(1)}}
+
+/* Install banner */
+#install-bar{position:fixed;bottom:75px;left:12px;right:12px;z-index:900;background:var(--card);border:1.5px solid rgba(79,195,247,.3);border-radius:18px;padding:12px 14px;display:none;align-items:center;gap:10px;animation:slideup .3s ease}
+#install-bar.show{display:flex}
+.ib-txt{flex:1}
+.ib-title{font-size:13px;font-weight:700;margin-bottom:2px}
+.ib-sub{font-size:11px;color:var(--muted)}
+.ib-btn{padding:8px 14px;border-radius:10px;border:none;background:linear-gradient(135deg,#1976d2,#4fc3f7);color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;-webkit-appearance:none}
+.ib-close{font-size:18px;color:var(--muted);cursor:pointer;background:none;border:none;padding:0}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:#2a3f55;border-radius:4px}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="screen-splash" class="screen active">
+  <div class="splash-ring">🛡️</div>
+  <div class="splash-title">Bangalore Guardians</div>
+  <div class="splash-sub">COMMUNITY EMERGENCY NETWORK</div>
+  <div class="splash-bar"><div class="splash-fill"></div></div>
+</div>
+
+<!-- ONBOARD -->
+<div id="screen-onboard" class="screen">
+  <div class="ob-ring">🛡️</div>
+  <div style="text-align:center">
+    <div class="ob-title">Bangalore Guardians</div>
+    <div style="font-size:11px;color:var(--accent);margin-top:3px;font-weight:600;letter-spacing:1px">COMMUNITY EMERGENCY NETWORK</div>
+  </div>
+  <div class="ob-sub">Alert nearby people in seconds. Help someone in need right now. 100% free.</div>
+  <div class="feat-list">
+    <div class="feat"><div class="feat-ic">🆘</div><div class="feat-tx"><b>One-tap SOS</b> — alerts all Guardians within 2 km instantly</div></div>
+    <div class="feat"><div class="feat-ic">📍</div><div class="feat-tx"><b>Live location map</b> — see nearby Guardians on map</div></div>
+    <div class="feat"><div class="feat-ic">🚔</div><div class="feat-tx"><b>Auto-dial 112</b> — calls police with one button</div></div>
+    <div class="feat"><div class="feat-ic">👥</div><div class="feat-tx"><b>Community response</b> — locals come to your aid immediately</div></div>
+  </div>
+  <div class="inp-group">
+    <input id="inp-name"  type="text" placeholder="Your full name"  autocomplete="name" enterkeyhint="next"/>
+    <input id="inp-phone" type="tel"  placeholder="Mobile number"   autocomplete="tel"  enterkeyhint="done" onkeydown="if(event.key==='Enter')doJoin()"/>
+  </div>
+  <button class="btn-join" onclick="doJoin()">Join as a Guardian →</button>
+  <div style="font-size:10px;color:var(--muted);text-align:center;max-width:280px;line-height:1.6">Location only shared during active emergencies. Free forever.</div>
+</div>
+
+<!-- HOME -->
+<div id="screen-home" class="screen">
+  <div class="topbar">
+    <div class="tl">
+      <span style="font-size:20px">🛡️</span>
+      <div><div class="tname">Bangalore Guardians</div><div class="tsub" id="loc-label">Locating…</div></div>
+    </div>
+    <div style="display:flex;gap:5px;align-items:center">
+      <span class="badge b-blue" id="g-count">7 nearby</span>
+      <span class="badge b-green">LIVE</span>
+    </div>
+  </div>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div class="map-status"><div class="dot"></div>Monitoring your area</div>
+  </div>
+  <div class="bpanel">
+    <div class="sos-row">
+      <button class="sos-btn" onclick="openSOSModal()">🆘 <span>SEND SOS</span><span class="sl">Alert nearby Guardians</span></button>
+      <button class="btn-112" onclick="openPoliceModal()"><span style="font-size:20px">🚔</span><span>Call</span><span style="font-size:15px;font-weight:900;color:#90caf9">112</span></button>
+    </div>
+    <div class="qrow">
+      <button class="qbtn" onclick="quickSOS('car_crash')"><span class="qi">🚗</span>Car Crash</button>
+      <button class="qbtn" onclick="quickSOS('road_rage')"><span class="qi">😤</span>Road Rage</button>
+      <button class="qbtn" onclick="quickSOS('harassment')"><span class="qi">🚨</span>Harassment</button>
+      <button class="qbtn" onclick="quickSOS('medical')"><span class="qi">🏥</span>Medical</button>
+    </div>
+  </div>
+  <div class="tabbar">
+    <button class="tab act" onclick="showTab('home')"><span class="ti">🗺️</span>Map</button>
+    <button class="tab"     onclick="showTab('feed')"><span class="ti">🔔</span>Alerts</button>
+    <button class="tab"     onclick="showTab('profile')"><span class="ti">👤</span>Profile</button>
+  </div>
+</div>
+
+<!-- FEED -->
+<div id="screen-feed" class="screen">
+  <div class="topbar">
+    <div class="tl"><span style="font-size:20px">🔔</span><div><div class="tname">Nearby Alerts</div><div class="tsub" id="feed-sub">Live incidents</div></div></div>
+  </div>
+  <div class="feed-wrap" id="feed-list"><div class="feed-empty">No active alerts nearby.<br>Stay safe, Guardian. 🛡️</div></div>
+  <div class="tabbar">
+    <button class="tab"     onclick="showTab('home')"><span class="ti">🗺️</span>Map</button>
+    <button class="tab act" onclick="showTab('feed')"><span class="ti">🔔</span>Alerts</button>
+    <button class="tab"     onclick="showTab('profile')"><span class="ti">👤</span>Profile</button>
+  </div>
+</div>
+
+<!-- PROFILE -->
+<div id="screen-profile" class="screen">
+  <div class="topbar">
+    <div class="tl"><span style="font-size:20px">👤</span><div><div class="tname">My Profile</div><div class="tsub">Guardian</div></div></div>
+  </div>
+  <div class="pr-head">
+    <div class="pr-av" id="pr-av">?</div>
+    <div class="pr-nm" id="pr-nm">—</div>
+    <div class="pr-ph" id="pr-ph">—</div>
+    <div class="pr-badges">
+      <span class="pb pb-blue">⚡ Active Guardian</span>
+      <span class="pb pb-green">✓ Verified</span>
+    </div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-box"><div class="sv" id="st-helped">0</div><div class="sl">Helped</div></div>
+    <div class="stat-box"><div class="sv" id="st-resp">0</div><div class="sl">Responded</div></div>
+    <div class="stat-box"><div class="sv" id="st-sos">0</div><div class="sl">SOS Sent</div></div>
+  </div>
+  <div class="sec-title" style="padding-top:6px">Settings</div>
+  <div class="s-item" onclick="tog('notif')"><div class="s-ic">🔔</div><div class="s-lb">Emergency Alerts</div><div class="tog on" id="tog-notif"></div></div>
+  <div class="s-item" onclick="tog('loc')"><div class="s-ic">📍</div><div class="s-lb">Location Sharing</div><div class="tog on" id="tog-loc"></div></div>
+  <div class="s-item" onclick="tog('sound')"><div class="s-ic">🔊</div><div class="s-lb">Alert Sound</div><div class="tog on" id="tog-sound"></div></div>
+  <div class="s-item"><div class="s-ic">📏</div><div class="s-lb">Alert Radius</div><div class="s-val">2 km</div></div>
+  <div class="s-item" onclick="installApp()"><div class="s-ic">📲</div><div class="s-lb">Install App on Phone</div><div class="s-val">→</div></div>
+  <div class="s-item" onclick="shareApp()"><div class="s-ic">📤</div><div class="s-lb">Invite Guardians</div><div class="s-val">→</div></div>
+  <div class="s-item" onclick="logout()" style="margin-top:6px"><div class="s-ic">🚪</div><div class="s-lb" style="color:#ff6b6b">Sign Out</div></div>
+  <div style="height:22px"></div>
+  <div class="tabbar">
+    <button class="tab"     onclick="showTab('home')"><span class="ti">🗺️</span>Map</button>
+    <button class="tab"     onclick="showTab('feed')"><span class="ti">🔔</span>Alerts</button>
+    <button class="tab act" onclick="showTab('profile')"><span class="ti">👤</span>Profile</button>
+  </div>
+</div>
+
+<!-- SOS ACTIVE -->
+<div id="screen-sos" class="screen">
+  <div class="topbar">
+    <div class="tl">
+      <span style="font-size:20px;animation:blink 1s infinite">🆘</span>
+      <div><div class="tname" style="color:#ff6b6b">SOS ACTIVE</div><div class="tsub" id="sos-sub">Alerting Guardians…</div></div>
+    </div>
+    <button class="btn-112" onclick="openPoliceModal()" style="padding:7px 11px"><span style="font-size:13px">🚔 112</span></button>
+  </div>
+  <div class="mapwrap"><div id="sos-map"></div></div>
+  <div class="sos-panel">
+    <div class="inc-badge" id="sos-label">🆘 Emergency</div>
+    <div class="sos-stats">
+      <div class="ss"><div class="sv" id="ss-alerted">0</div><div class="sl">Alerted</div></div>
+      <div class="ss"><div class="sv" id="ss-resp">0</div><div class="sl">Responding</div></div>
+      <div class="ss"><div class="sv" id="ss-eta">—</div><div class="sl">ETA (min)</div></div>
+    </div>
+    <div class="resp-list" id="resp-list"></div>
+    <button class="btn-cancel-sos" onclick="cancelSOS()">Cancel Emergency</button>
+  </div>
+</div>
+
+<!-- SOS MODAL -->
+<div class="overlay" id="sos-modal">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sh-title">🆘 Send Emergency Alert</div>
+    <div class="sh-sub">Select type — all nearby Guardians are notified instantly.</div>
+    <div class="inc-grid">
+      <div class="inc-card" onclick="pickInc('car_crash',this)"><div class="ic">🚗</div><div class="it">Car Crash</div></div>
+      <div class="inc-card" onclick="pickInc('road_rage',this)"><div class="ic">😤</div><div class="it">Road Rage</div></div>
+      <div class="inc-card" onclick="pickInc('harassment',this)"><div class="ic">🚨</div><div class="it">Harassment</div></div>
+      <div class="inc-card" onclick="pickInc('medical',this)"><div class="ic">🏥</div><div class="it">Medical</div></div>
+      <div class="inc-card" onclick="pickInc('theft',this)"><div class="ic">👜</div><div class="it">Theft</div></div>
+      <div class="inc-card" onclick="pickInc('other',this)"><div class="ic">⚠️</div><div class="it">Other</div></div>
+    </div>
+    <button class="btn-confirm" id="btn-confirm" disabled onclick="confirmSOS()">Alert Nearby Guardians</button>
+    <button class="btn-cancel" onclick="closeSOSModal()">Cancel</button>
+  </div>
+</div>
+
+<!-- POLICE MODAL -->
+<div class="pmodal" id="police-modal">
+  <div class="pcard">
+    <div style="font-size:50px;margin-bottom:11px">🚔</div>
+    <h2>Call Police Helpline</h2>
+    <p>This will immediately dial <b>112</b> — National Emergency Number. Connects to the nearest police station.</p>
+    <div class="pnum">112</div>
+    <button class="btn-dial" onclick="dialPolice()">📞 Dial 112 Now</button>
+    <button class="btn-notnow" onclick="closePoliceModal()">Not Now</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <div class="toast-hd">
+    <div class="toast-ic">🚨</div>
+    <div><div class="toast-title" id="t-title">Emergency Nearby!</div><div class="toast-sub" id="t-sub">350m away</div></div>
+  </div>
+  <div class="toast-body" id="t-body">Someone needs your help.</div>
+  <div class="toast-btns">
+    <button class="btn-respond" onclick="respondAlert()">🏃 I'm Responding</button>
+    <button class="btn-dismiss" onclick="dismissToast()">Dismiss</button>
+  </div>
+</div>
+
+<!-- COUNTDOWN -->
+<div class="cdov" id="cdov">
+  <div class="cd-num" id="cd-num">3</div>
+  <div style="font-size:17px;font-weight:600">Sending SOS in…</div>
+  <div style="font-size:13px;color:var(--muted)">Stay calm. Help is coming.</div>
+  <button style="padding:11px 30px;border-radius:13px;margin-top:10px;border:1.5px solid #2a3f55;background:transparent;color:var(--text);font-size:14px;cursor:pointer" onclick="cancelCd()">Cancel</button>
+</div>
+
+<!-- INSTALL BANNER -->
+<div id="install-bar">
+  <span style="font-size:28px">📲</span>
+  <div class="ib-txt"><div class="ib-title">Install Bangalore Guardians</div><div class="ib-sub">Add to home screen for quick SOS access</div></div>
+  <button class="ib-btn" onclick="doInstall()">Install</button>
+  <button class="ib-close" onclick="document.getElementById('install-bar').classList.remove('show')">✕</button>
+</div>
+
+<script>
+// ─── Data ────────────────────────────────────────────────────────────
+const LABELS = { car_crash:'🚗 Car Crash', road_rage:'😤 Road Rage', harassment:'🚨 Harassment', medical:'🏥 Medical', theft:'👜 Theft', other:'⚠️ Emergency' };
+const COLORS = ['#43a047','#e53935','#1976d2','#f4511e','#9c27b0','#00897b','#ff6f00'];
+const DEMO_NAMES = ['Arjun K.','Priya M.','Ravi S.','Deepa N.','Suresh B.','Anita R.','Vikram P.'];
+const DEMO_FEED = [
+  { name:'Rahul D.',  type:'car_crash',  dist:1.2, desc:'Car crash near Indiranagar signal. 2 people injured.',      minsAgo:3  },
+  { name:'Sneha T.',  type:'harassment', dist:0.65,desc:'Woman being followed near MG Road metro. Please help.',     minsAgo:9  },
+  { name:'Arun B.',   type:'road_rage',  dist:2.1, desc:'Road rage altercation near Silk Board. Dangerous.',         minsAgo:16 },
+  { name:'Meera V.',  type:'medical',    dist:0.8, desc:'Person collapsed near Cubbon Park. Needs medical attention.',minsAgo:23, resolved:true },
+];
+
+// ─── State ───────────────────────────────────────────────────────────
+const S = {
+  name:'', phone:'', loc:null,
+  inc:null, sosActive:false,
+  cd:null, cdVal:3,
+  responders:[], alerted:0,
+  stats:{ helped:0, responded:0, sos:0 },
+  map:null, sosMap:null,
+  myMark:null, gMarks:[],
+  installEvt:null,
+};
+
+// ─── PWA ─────────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); S.installEvt = e;
+  setTimeout(() => document.getElementById('install-bar').classList.add('show'), 4000);
+});
+
+// ─── Boot ─────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('bg_user');
+  setTimeout(() => {
+    if (saved) {
+      try {
+        const u = JSON.parse(saved);
+        S.name = u.name; S.phone = u.phone;
+        document.getElementById('inp-name').value  = u.name;
+        document.getElementById('inp-phone').value = u.phone;
+      } catch(e) {}
+    }
+    showScreen('onboard');
+  }, 2400);
+});
+
+// ─── Onboard ─────────────────────────────────────────────────────────
+function doJoin() {
+  const name  = document.getElementById('inp-name').value.trim();
+  const phone = document.getElementById('inp-phone').value.trim();
+  if (!name)  { hilight('inp-name');  return; }
+  if (!phone) { hilight('inp-phone'); return; }
+  S.name = name; S.phone = phone;
+  localStorage.setItem('bg_user', JSON.stringify({ name, phone }));
+  initProfile();
+  showScreen('home');
+  getLocation();
+  buildMap();
+  setTimeout(placeDemoGuardians, 1500);
+  setTimeout(triggerDemoAlert, 9000);
+  buildFeed();
+}
+
+function hilight(id) {
+  const el = document.getElementById(id);
+  el.style.borderColor = 'var(--red)';
+  el.focus();
+  setTimeout(() => el.style.borderColor = '', 1500);
+}
+
+// ─── Location ─────────────────────────────────────────────────────────
+function getLocation() {
+  const def = { lat:12.9716, lng:77.5946 };
+  if (!navigator.geolocation) { S.loc = def; setLocLabel('Bangalore, Karnataka'); return; }
+  navigator.geolocation.getCurrentPosition(
+    p => { S.loc = { lat:p.coords.latitude, lng:p.coords.longitude }; setLocLabel('Bangalore, Karnataka'); refreshMap(); },
+    () => { S.loc = def; setLocLabel('Bangalore, Karnataka'); refreshMap(); },
+    { enableHighAccuracy:true, timeout:8000 }
+  );
+}
+function setLocLabel(t) { document.getElementById('loc-label').textContent = t; }
+
+// ─── Map ─────────────────────────────────────────────────────────────
+function buildMap() {
+  const c = S.loc || { lat:12.9716, lng:77.5946 };
+  S.map = L.map('map', { zoomControl:false, attributionControl:false }).setView([c.lat, c.lng], 15);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom:19 }).addTo(S.map);
+  L.control.zoom({ position:'topright' }).addTo(S.map);
+  refreshMap();
+}
+
+function refreshMap() {
+  if (!S.map || !S.loc) return;
+  S.map.setView([S.loc.lat, S.loc.lng], 15);
+  if (S.myMark) S.myMark.remove();
+  S.myMark = L.marker([S.loc.lat, S.loc.lng], {
+    icon: L.divIcon({ className:'', iconAnchor:[9,9],
+      html:`<div style="width:18px;height:18px;border-radius:50%;background:#4fc3f7;border:3px solid #fff;box-shadow:0 0 12px rgba(79,195,247,.8)"></div>` })
+  }).addTo(S.map).bindPopup(`<b>${S.name}</b><br>You`);
+}
+
+function placeDemoGuardians() {
+  if (!S.loc) return;
+  const off = [[.005,.003],[-.004,.007],[.008,-.005],[-.006,-.008],[.002,.012],[-.009,.004],[.011,-.002]];
+  S.gMarks.forEach(m => m.remove()); S.gMarks = [];
+  off.forEach((o, i) => {
+    const col = COLORS[i % COLORS.length];
+    const m = L.marker([S.loc.lat+o[0], S.loc.lng+o[1]], {
+      icon: L.divIcon({ className:'', iconAnchor:[7,7],
+        html:`<div style="width:14px;height:14px;border-radius:50%;background:${col};border:2px solid rgba(255,255,255,.6);box-shadow:0 0 8px ${col}88"></div>` })
+    }).addTo(S.map).bindPopup(`<b>${DEMO_NAMES[i]}</b><br>Guardian`);
+    S.gMarks.push(m);
+  });
+  document.getElementById('g-count').textContent = '7 nearby';
+}
+
+// ─── SOS ─────────────────────────────────────────────────────────────
+function openSOSModal() {
+  S.inc = null;
+  document.querySelectorAll('.inc-card').forEach(c => c.classList.remove('sel'));
+  document.getElementById('btn-confirm').disabled = true;
+  document.getElementById('sos-modal').classList.add('open');
+}
+function closeSOSModal() { document.getElementById('sos-modal').classList.remove('open'); }
+
+function pickInc(type, el) {
+  S.inc = type;
+  document.querySelectorAll('.inc-card').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+  document.getElementById('btn-confirm').disabled = false;
+}
+
+function confirmSOS() { closeSOSModal(); startCd(); }
+function quickSOS(type) { S.inc = type; startCd(); }
+
+function startCd() {
+  S.cdVal = 3; document.getElementById('cd-num').textContent = 3;
+  document.getElementById('cdov').classList.add('open');
+  S.cd = setInterval(() => {
+    S.cdVal--;
+    document.getElementById('cd-num').textContent = S.cdVal;
+    if (S.cdVal <= 0) { cancelCd(); fireSOS(); }
+  }, 1000);
+}
+function cancelCd() { clearInterval(S.cd); document.getElementById('cdov').classList.remove('open'); }
+
+function fireSOS() {
+  S.sosActive = true; S.responders = []; S.alerted = 0;
+  S.stats.sos++; updStats();
+  const lbl = LABELS[S.inc] || '⚠️ Emergency';
+  document.getElementById('sos-label').textContent = lbl;
+  document.getElementById('sos-sub').textContent   = 'Alerting nearby Guardians…';
+  showScreen('sos');
+  buildSOSMap();
+  simulateResponders();
+  if (navigator.vibrate) navigator.vibrate([300,100,300]);
+}
+
+function buildSOSMap() {
+  const c = S.loc || { lat:12.9716, lng:77.5946 };
+  setTimeout(() => {
+    if (S.sosMap) { S.sosMap.remove(); S.sosMap = null; }
+    S.sosMap = L.map('sos-map', { zoomControl:false, attributionControl:false }).setView([c.lat, c.lng], 15);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom:19 }).addTo(S.sosMap);
+    L.marker([c.lat, c.lng], {
+      icon: L.divIcon({ className:'', iconAnchor:[11,11],
+        html:`<div style="width:22px;height:22px;border-radius:50%;background:var(--red);border:3px solid #fff;box-shadow:0 0 20px rgba(229,57,53,.9)"></div>` })
+    }).addTo(S.sosMap).bindPopup('<b>YOUR SOS</b>');
+  }, 150);
+}
+
+function simulateResponders() {
+  const c = S.loc || { lat:12.9716, lng:77.5946 };
+  const pool = [
+    { name:'Arjun K.',  lat:c.lat+.003, lng:c.lng+.002, eta:2 },
+    { name:'Priya M.',  lat:c.lat-.004, lng:c.lng+.005, eta:3 },
+    { name:'Ravi S.',   lat:c.lat+.005, lng:c.lng-.003, eta:4 },
+    { name:'Deepa N.',  lat:c.lat-.003, lng:c.lng-.006, eta:5 },
+  ];
+  let i = 0;
+  const iv = setInterval(() => {
+    if (!S.sosActive || i >= pool.length) { clearInterval(iv); return; }
+    S.alerted += 2;
+    document.getElementById('ss-alerted').textContent = S.alerted;
+    S.responders.push(pool[i]);
+    renderResponders();
+    if (S.sosMap) {
+      const col = COLORS[i % COLORS.length];
+      L.marker([pool[i].lat, pool[i].lng], {
+        icon: L.divIcon({ className:'', iconAnchor:[7,7],
+          html:`<div style="width:14px;height:14px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 0 8px ${col}88"></div>` })
+      }).addTo(S.sosMap).bindPopup(`<b>${pool[i].name}</b> — Responding`);
+    }
+    i++;
+  }, 2500);
+}
+
+function renderResponders() {
+  const list = document.getElementById('resp-list');
+  list.innerHTML = S.responders.map((r, i) => {
+    const col = COLORS[i % COLORS.length];
+    return `<div class="resp-item">
+      <div class="r-av" style="background:${col}">${r.name[0]}</div>
+      <div class="r-info"><div class="r-nm">${r.name}</div><div class="r-dt">Responding to you</div></div>
+      <div class="r-et">~${r.eta} min</div>
+    </div>`;
+  }).join('');
+  document.getElementById('ss-resp').textContent = S.responders.length;
+  document.getElementById('ss-eta').textContent  = S.responders.length ? S.responders[0].eta : '—';
+  if (S.responders.length) document.getElementById('sos-sub').textContent = S.responders.length + ' Guardian(s) responding';
+  S.stats.helped = Math.max(S.stats.helped, S.responders.length);
+  updStats();
+}
+
+function cancelSOS() {
+  S.sosActive = false;
+  if (S.sosMap) { S.sosMap.remove(); S.sosMap = null; }
+  showTab('home');
+}
+
+// ─── Toast ────────────────────────────────────────────────────────────
+function triggerDemoAlert() {
+  const opts = [
+    { t:'Car Crash Nearby!',    s:'280m away • 100ft Road', b:'Vehicle collision near Indiranagar signal. 2 people injured. Can you help?' },
+    { t:'Harassment Alert!',    s:'420m away • MG Road',    b:'Woman being followed near metro station. Please respond immediately.'        },
+    { t:'Medical Emergency!',   s:'180m away',              b:'Person collapsed on the street. Urgent help needed.'                         },
+  ];
+  const o = opts[0|Math.random()*3];
+  document.getElementById('t-title').textContent = o.t;
+  document.getElementById('t-sub').textContent   = o.s;
+  document.getElementById('t-body').textContent  = o.b;
+  document.getElementById('toast').classList.add('show');
+  if (navigator.vibrate) navigator.vibrate([200,100,200,100,400]);
+}
+function respondAlert() {
+  dismissToast();
+  S.stats.responded++; updStats();
+  alert('🏃 You\'re responding!\n\nThank you for being a Guardian! In the full live version your location would be shared with the person in distress.');
+}
+function dismissToast() { document.getElementById('toast').classList.remove('show'); }
+
+// ─── Police ───────────────────────────────────────────────────────────
+function openPoliceModal()  { document.getElementById('police-modal').classList.add('open'); }
+function closePoliceModal() { document.getElementById('police-modal').classList.remove('open'); }
+function dialPolice()       { closePoliceModal(); window.location.href = 'tel:112'; }
+
+// ─── Feed ─────────────────────────────────────────────────────────────
+function buildFeed() {
+  const el = document.getElementById('feed-list');
+  el.innerHTML = DEMO_FEED.map((f, i) => {
+    const lbl = LABELS[f.type] || '⚠️ Emergency';
+    const dm  = f.dist < 1 ? Math.round(f.dist*1000)+'m' : f.dist.toFixed(1)+'km';
+    return `<div class="fcard">
+      <div class="fc-hd">
+        <div class="fc-av" style="background:${COLORS[i%COLORS.length]}">${f.name[0]}</div>
+        <div class="fc-info"><div class="fc-nm">${f.name}</div><div class="fc-time">${f.minsAgo} min ago</div></div>
+        <span class="fc-tag ${f.type}">${lbl}</span>
+      </div>
+      <div class="fc-desc">${f.desc}</div>
+      <div class="fc-ft">
+        <span class="fc-dist">📍 ${dm}</span>
+        ${f.resolved
+          ? '<span class="fc-done">✓ Resolved</span>'
+          : `<button class="btn-fc-resp" onclick="feedResp(this)">🏃 Respond</button>`}
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('feed-sub').textContent = DEMO_FEED.filter(f=>!f.resolved).length + ' active';
+}
+
+function feedResp(btn) {
+  S.stats.responded++; updStats();
+  btn.textContent = '✓ On my way';
+  btn.style.background = 'var(--green)';
+  btn.disabled = true;
+}
+
+// ─── Profile ──────────────────────────────────────────────────────────
+function initProfile() {
+  const ini = S.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('pr-av').textContent = ini;
+  document.getElementById('pr-nm').textContent = S.name;
+  document.getElementById('pr-ph').textContent = S.phone;
+}
+function updStats() {
+  document.getElementById('st-helped').textContent = S.stats.helped;
+  document.getElementById('st-resp').textContent   = S.stats.responded;
+  document.getElementById('st-sos').textContent    = S.stats.sos;
+}
+function tog(k) {
+  const el = document.getElementById('tog-'+k);
+  el.classList.toggle('on');
+}
+function shareApp() {
+  const url = 'https://benevolent-heliotrope-4f98e4.netlify.app';
+  if (navigator.share) {
+    navigator.share({ title:'Bangalore Guardians', text:'Join the community emergency network — be a Guardian!', url });
+  } else {
+    navigator.clipboard?.writeText(url).then(() => alert('Link copied!\n\n' + url));
+  }
+}
+function logout() {
+  if (!confirm('Sign out?')) return;
+  localStorage.removeItem('bg_user');
+  document.getElementById('inp-name').value  = '';
+  document.getElementById('inp-phone').value = '';
+  showScreen('onboard');
+}
+
+// ─── Install ──────────────────────────────────────────────────────────
+function doInstall() {
+  if (S.installEvt) {
+    S.installEvt.prompt();
+    S.installEvt.userChoice.then(() => { S.installEvt = null; document.getElementById('install-bar').classList.remove('show'); });
+  } else { installApp(); }
+}
+function installApp() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const and = /Android/.test(navigator.userAgent);
+  if (ios)  alert('Install on iPhone:\n\n1. Tap the Share button (□↑) at the bottom of Safari\n2. Tap "Add to Home Screen"\n3. Tap "Add"\n\nThe Bangalore Guardians icon will appear on your home screen!');
+  else if (and) alert('Install on Android:\n\n1. Tap the ⋮ menu in Chrome\n2. Tap "Add to Home screen"\n3. Tap "Install"\n\nThe Bangalore Guardians icon will appear on your home screen!');
+  else alert('Open this app on your phone:\nhttps://benevolent-heliotrope-4f98e4.netlify.app\n\nThen add it to your home screen from the browser menu.');
+}
+
+// ─── Navigation ───────────────────────────────────────────────────────
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  if (name === 'home' && S.map) setTimeout(() => S.map.invalidateSize(), 100);
+}
+function showTab(name) {
+  showScreen(name);
+  const idx = { home:0, feed:1, profile:2 };
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('act'));
+  const tabs = document.querySelectorAll(`#screen-${name} .tab`);
+  if (tabs[idx[name]]) tabs[idx[name]].classList.add('act');
+}
+</script>
+</body>
+</html>

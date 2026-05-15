@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head><title>Generate Icons</title></head>
+<body style="background:#111;color:#fff;font-family:sans-serif;padding:30px;text-align:center">
+<h2>Bangalore Guardians — Icon Generator</h2>
+<p style="color:#aaa;margin-bottom:20px">Click the buttons below to download the icons, then put them in the BangaloreGuardians folder.</p>
+
+<canvas id="c192" width="192" height="192" style="border-radius:24px;margin:10px"></canvas>
+<canvas id="c512" width="512" height="512" style="border-radius:64px;margin:10px;width:128px;height:128px"></canvas>
+
+<br><br>
+<button onclick="download(192)" style="padding:12px 24px;background:#1976d2;color:#fff;border:none;border-radius:10px;font-size:15px;cursor:pointer;margin:6px">⬇ Download icon-192.png</button>
+<button onclick="download(512)" style="padding:12px 24px;background:#1976d2;color:#fff;border:none;border-radius:10px;font-size:15px;cursor:pointer;margin:6px">⬇ Download icon-512.png</button>
+
+<script>
+function drawIcon(size) {
+  const c = document.getElementById('c'+size);
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  const r = size * 0.18;
+
+  // Background
+  const bg = ctx.createLinearGradient(0,0,size,size);
+  bg.addColorStop(0,'#0d1b2a');
+  bg.addColorStop(1,'#1a2e47');
+  ctx.fillStyle = bg;
+  roundRect(ctx, 0, 0, size, size, r);
+  ctx.fill();
+
+  // Outer glow ring
+  const cx = size/2, cy = size/2, rad = size*0.38;
+  const glow = ctx.createRadialGradient(cx,cy,rad*0.4,cx,cy,rad);
+  glow.addColorStop(0,'rgba(79,195,247,0.35)');
+  glow.addColorStop(1,'rgba(79,195,247,0)');
+  ctx.beginPath();
+  ctx.arc(cx,cy,rad,0,Math.PI*2);
+  ctx.fillStyle = glow;
+  ctx.fill();
+
+  // Circle
+  const grad = ctx.createRadialGradient(cx-rad*0.2, cy-rad*0.2, rad*0.05, cx,cy, rad);
+  grad.addColorStop(0,'#4fc3f7');
+  grad.addColorStop(1,'#1565c0');
+  ctx.beginPath();
+  ctx.arc(cx,cy,rad,0,Math.PI*2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Shield emoji
+  ctx.font = `${size*0.42}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🛡️', cx, cy + size*0.02);
+
+  // Bottom text
+  ctx.font = `bold ${size*0.072}px 'Segoe UI',sans-serif`;
+  ctx.fillStyle = '#e8f0fe';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('GUARDIANS', cx, size*0.88);
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+
+function download(size) {
+  drawIcon(size);
+  const c = document.getElementById('c'+size);
+  const a = document.createElement('a');
+  a.download = 'icon-'+size+'.png';
+  a.href = c.toDataURL('image/png');
+  a.click();
+}
+
+drawIcon(192);
+drawIcon(512);
+</script>
+</body>
+</html>
